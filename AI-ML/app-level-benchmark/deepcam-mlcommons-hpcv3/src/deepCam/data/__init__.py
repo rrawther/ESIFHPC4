@@ -43,6 +43,15 @@ from .cam_es_dali_gpu_fused_dataset import CamDaliESGPUFusedDataloader
 
 # common stuff
 from .common import get_datashapes
+
+# rocAL datasets (conditional import — only available on ROCm systems)
+try:
+    from .cam_numpy_rocal_dataset import CamRocalNumpyDataloader
+    from .cam_numpy_rocal_fused_dataset import CamRocalNumpyFusedDataloader
+    from .dummy_rocal_dataset import DummyRocalDataloader
+    _has_rocal = True
+except ImportError:
+    _has_rocal = False
     
         
 # helper function to de-clutter the main training script
@@ -122,7 +131,20 @@ def get_dataloaders(pargs, root_dir, device, seed, comm_size, comm_rank):
             label_filter = 'label-*.npy'
             oversampling_factor = pargs.data_oversampling_factor
             kwargs = dict(cache_directory = os.path.join(pargs.data_cache_directory, "train"))
-            
+        elif pargs.data_format in ["rocal-numpy", "rocal-es", "rocal-es-fused",
+                                    "rocal-es-gpu", "rocal-es-gpu-fused", "rocal-es-disk"]:
+            dl_handle = CamRocalNumpyDataloader
+            data_filter = 'data-*.npy'
+            label_filter = 'label-*.npy'
+        elif pargs.data_format == "rocal-numpy-fused":
+            dl_handle = CamRocalNumpyFusedDataloader
+            datalabel_filter = 'datalabel-*.npy'
+            fused = True
+        elif pargs.data_format == "rocal-dummy":
+            dl_handle = DummyRocalDataloader
+            data_filter = None
+            label_filter = None
+
         train_dir = os.path.join(root_dir, "train")
         if not fused:
             
@@ -210,6 +232,17 @@ def get_dataloaders(pargs, root_dir, device, seed, comm_size, comm_rank):
             dl_handle = CamDaliRecordIODataloader
             data_filter='data-*.rec'
             label_filter='label-*.rec'
+        elif (pargs.data_format in ["rocal-numpy", "rocal-es", "rocal-es-fused",
+                                     "rocal-es-gpu", "rocal-es-gpu-fused", "rocal-es-disk"]):
+            dl_handle = CamRocalNumpyDataloader
+            data_filter='data-*.npy'
+            label_filter='label-*.npy'
+        elif pargs.data_format == "rocal-numpy-fused":
+            dl_handle = CamRocalNumpyFusedDataloader
+            datalabel_filter='datalabel-*.npy'
+            fused = True
+        elif pargs.data_format == "rocal-dummy":
+            dl_handle = DummyRocalDataloader
             
         validation_dir = os.path.join(root_dir, "validation")
         if not fused:
